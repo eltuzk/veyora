@@ -4,6 +4,11 @@ export default tseslint.config(
   { ignores: ["**/dist/**", "**/node_modules/**", "tools/**"] },
   ...tseslint.configs.recommended,
   {
+    rules: {
+      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
+    },
+  },
+  {
     // Rule 3 of docs/SPEC.md: the scheduler package must stay pure.
     files: ["packages/scheduler/src/**/*.ts"],
     rules: {
