@@ -135,6 +135,17 @@ describe("scheduler invariants", () => {
     );
   });
 
+  it("answerCard gives the same card as the matching getSchedulingStates entry", () => {
+    fc.assert(
+      fc.property(historyArb, (h) => {
+        simulate(h, (card, now, rating) => {
+          expect(answerCard(card, rating, now, cfg).card).toEqual(getSchedulingStates(card, now, cfg)[rating]);
+        });
+      }),
+      RUNS,
+    );
+  });
+
   it("Good on the due day never shortens the interval", () => {
     fc.assert(
       fc.property(historyArb, (h) => {

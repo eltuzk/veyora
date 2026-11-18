@@ -12,7 +12,7 @@
 // - `fsrs_short_term_with_steps` is Anki's default (false); not configurable.
 import { computeNextStates, DEFAULT_WEIGHTS } from "./fsrs/next_states.js";
 import type { MemoryState } from "./fsrs/next_states.js";
-import { dayIndex, dayStart, nextDayAt } from "./day.js";
+import { dayIndex, dayStart } from "./day.js";
 import { get_fuzz_factor, get_fuzz_seed, random_range } from "./fuzz_seed.js";
 import { as_u32, f32 } from "./rust.js";
 import { maybe_as_days } from "./states/interval_kind.js";
@@ -50,14 +50,40 @@ function elapsed_days_since(later: Date, earlier: Date): number {
   return Math.floor(Math.max(secs(later.getTime()) - secs(earlier.getTime()), 0) / 86_400);
 }
 
+/**
+ * Day values for one answer, like Anki's `SchedTimingToday`. Computed once per
+ * answer: each `dayIndex` / `nextDayAt` call looks up the timezone offset via Intl.
+ */
+interface Timing {
+  now: Date;
+  today: number;
+  next_day_at: Date;
+  secs_until_rollover: number;
+}
+
+function timing(now: Date, cfg: SchedConfig): Timing {
+  const today = dayIndex(now, cfg);
+  const next_day_at = dayStart(today + 1, cfg); // = nextDayAt(now, cfg)
+  return { now, today, next_day_at, secs_until_rollover: secs(next_day_at.getTime()) - secs(now.getTime()) };
+}
+
+function elapsedDays(card: CardSched, t: Timing): number {
+  return card.last_review_at ? elapsed_days_since(t.next_day_at, card.last_review_at) : 0;
+}
+
 /** Days passed to FSRS, exactly as `card_state_updater` computes `days_elapsed`. */
 export function fsrsElapsedDays(card: CardSched, now: Date, cfg: SchedConfig): number {
-  return card.last_review_at ? elapsed_days_since(nextDayAt(now, cfg), card.last_review_at) : 0;
+  return elapsedDays(card, timing(now, cfg));
 }
 
 /** `CardStateUpdater::current_card_state` / `normal_study_state` (normal decks only). */
 export function currentCardState(card: CardSched, now: Date, cfg: SchedConfig): CardState {
-  const today = dayIndex(now, cfg);
+  return currentCardStateAt(card, timing(now, cfg), cfg);
+}
+
+function currentCardStateAt(card: CardSched, t: Timing, cfg: SchedConfig): CardState {
+  const now = t.now;
+  const today = t.today;
   const memory_state = memory_of(card);
   const elapsed_secs = card.last_review_at
     ? as_u32(secs(now.getTime()) - secs(card.last_review_at.getTime()))
@@ -109,8 +135,30 @@ export function currentCardState(card: CardSched, now: Date, cfg: SchedConfig): 
   }
 }
 
+/**
+ * SM-2 settings of Anki's default deck config (rslib/src/deckconfig/mod.rs, DEFAULT_DECK_CONFIG_INNER).
+ * FSRS never reads them; they are here so the ported states/ code runs unchanged.
+ * (`StateContext.defaults_for_testing` in states/mod.ts repeats them because it is a
+ * line-by-line port of Anki's test helper.)
+ */
+const SM2_DEFAULTS = {
+  graduating_interval_good: 1,
+  graduating_interval_easy: 4,
+  initial_ease_factor: INITIAL_EASE_FACTOR,
+  hard_multiplier: f32(1.2),
+  easy_multiplier: f32(1.3),
+  interval_multiplier: 1.0,
+  lapse_multiplier: 0.0,
+  minimum_lapse_interval: 1,
+} as const;
+
 /** `CardStateUpdater::state_context`, with FSRS always enabled. */
 export function stateContext(card: CardSched, now: Date, cfg: SchedConfig): StateContext {
+  const t = timing(now, cfg);
+  return stateContextAt(card, elapsedDays(card, t), cfg);
+}
+
+function stateContextAt(card: CardSched, elapsed_days: number, cfg: SchedConfig): StateContext {
   // Like Anki, empty params mean "use the defaults" (a Postgres real[] may be `{}`, not NULL).
   const weights = cfg.fsrs_weights && cfg.fsrs_weights.length > 0 ? cfg.fsrs_weights : DEFAULT_WEIGHTS;
   const memory = memory_of(card);
@@ -120,12 +168,7 @@ export function stateContext(card: CardSched, now: Date, cfg: SchedConfig): Stat
     // the caller should rebuild it with `replay`.
     throw new Error(`card ${card.id} is ${card.queue_state} but has no FSRS memory state; rebuild it with replay()`);
   }
-  const fsrs_next_states = computeNextStates(
-    memory,
-    fsrsElapsedDays(card, now, cfg),
-    cfg.desired_retention,
-    weights,
-  );
+  const fsrs_next_states = computeNextStates(memory, elapsed_days, cfg.desired_retention, weights);
   const fsrs_allow_short_term = weights.length >= 19 ? weights[17]! > 0.0 && weights[18]! > 0.0 : false;
   return new StateContext({
     fuzz_factor: get_fuzz_factor(get_fuzz_seed(card.id, card.reps)),
@@ -133,18 +176,10 @@ export function stateContext(card: CardSched, now: Date, cfg: SchedConfig): Stat
     fsrs_short_term_with_steps_enabled: false,
     fsrs_allow_short_term,
     steps: LearningSteps.new(cfg.learn_steps_min),
-    // SM-2 only (unused with FSRS); Anki defaults from deckconfig/mod.rs.
-    graduating_interval_good: 1,
-    graduating_interval_easy: 4,
-    initial_ease_factor: INITIAL_EASE_FACTOR,
-    hard_multiplier: f32(1.2),
-    easy_multiplier: f32(1.3),
-    interval_multiplier: 1.0,
+    ...SM2_DEFAULTS,
     maximum_review_interval: cfg.max_interval,
     leech_threshold: cfg.leech_threshold,
     relearn_steps: LearningSteps.new(cfg.relearn_steps_min),
-    lapse_multiplier: 0.0,
-    minimum_lapse_interval: 1,
   });
 }
 
@@ -163,9 +198,8 @@ function learning_ivl_with_fuzz(seed: number | null, secs_: number): number {
 }
 
 /** `apply_normal_study_state` + `apply_{learning,review,relearning}_state`. */
-function applyState(card: CardSched, next: CardState, now: Date, cfg: SchedConfig): CardSched {
-  const today = dayIndex(now, cfg);
-  const secs_until_rollover = secs(nextDayAt(now, cfg).getTime()) - secs(now.getTime());
+function applyState(card: CardSched, next: CardState, t: Timing, cfg: SchedConfig): CardSched {
+  const { now, today, secs_until_rollover } = t;
   const fuzz_seed = get_fuzz_seed(card.id, card.reps);
   const out: CardSched = {
     ...card,
@@ -233,13 +267,18 @@ function pick(states: SchedulingStates, rating: Rating): CardState {
 
 /** The card after each of the 4 answers. Used for the button labels too. */
 export function getSchedulingStates(card: CardSched, now: Date, cfg: SchedConfig): Record<Rating, CardSched> {
-  const states = normal.next_states(currentCardState(card, now, cfg), stateContext(card, now, cfg));
+  const t = timing(now, cfg);
+  const states = schedulingStatesAt(card, t, elapsedDays(card, t), cfg);
   return {
-    1: applyState(card, pick(states, 1), now, cfg),
-    2: applyState(card, pick(states, 2), now, cfg),
-    3: applyState(card, pick(states, 3), now, cfg),
-    4: applyState(card, pick(states, 4), now, cfg),
+    1: applyState(card, pick(states, 1), t, cfg),
+    2: applyState(card, pick(states, 2), t, cfg),
+    3: applyState(card, pick(states, 3), t, cfg),
+    4: applyState(card, pick(states, 4), t, cfg),
   };
+}
+
+function schedulingStatesAt(card: CardSched, t: Timing, elapsed_days: number, cfg: SchedConfig): SchedulingStates {
+  return normal.next_states(currentCardStateAt(card, t, cfg), stateContextAt(card, elapsed_days, cfg));
 }
 
 export function answerCard(
@@ -248,14 +287,18 @@ export function answerCard(
   now: Date,
   cfg: SchedConfig,
 ): { card: CardSched; log: ReviewLogDraft } {
-  const next = getSchedulingStates(card, now, cfg)[rating];
+  // Same result as getSchedulingStates(card, now, cfg)[rating], but only the chosen
+  // answer is applied (replay calls this once per logged review).
+  const t = timing(now, cfg);
+  const elapsed_days = elapsedDays(card, t);
+  const next = applyState(card, pick(schedulingStatesAt(card, t, elapsed_days, cfg), rating), t, cfg);
   return {
     card: next,
     log: {
       card_id: card.id,
       rating,
       reviewed_at: now,
-      elapsed_days: fsrsElapsedDays(card, now, cfg),
+      elapsed_days,
       // Copies: the log must not change if the caller later mutates either card.
       state_before: cloneCard(card),
       state_after: cloneCard(next),
