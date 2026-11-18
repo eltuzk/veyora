@@ -235,7 +235,7 @@ Scheduler chưa được coi là xong cho tới khi qua đủ 4 lớp dưới đ
    - Chấm Good đúng hạn thì interval không ngắn hơn lần trước.
    - `replay(logs)` cho ra đúng trạng thái card hiện tại.
 3. **Test tầng 1:** làm tròn interval thô phải bằng `next_interval` của ts-fsrs; S và D sau 1 lần chấm từ thẻ mới phải khớp bảng dưới (đã chạy thật với ts-fsrs 6.0.0, tham số mặc định, sai số 0,01).
-4. **Differential test với `fsrs-rs`** (`tools/diff-test`, chạy tay hoặc theo lịch): dùng binding Python của fsrs-rs, sinh 10.000 chuỗi review ngẫu nhiên, so S và D giữa 2 bên với sai số 1e-4. **Chưa kiểm tra binding này**, đọc README của nó trước.
+4. **Differential test với `fsrs-rs`** (`tools/diff-test`, chạy tay hoặc theo lịch): dùng binding Python của fsrs-rs (`fsrs-rs-python`, đóng gói fsrs-rs 6.6.2; package `fsrs` trên PyPI là py-fsrs, không phải fsrs-rs), sinh 10.000 chuỗi review ngẫu nhiên, so S, D và interval thô sau từng lần ôn với sai số 1e-4 **tương đối** (`|lệch| ≤ 1e-4·max(1, |giá trị|)`, tức là tuyệt đối khi giá trị ≤ 1); interval làm tròn ra ngày chỉ được lệch tối đa 1 ngày (ca sát ranh giới .5). Không dùng sai số tuyệt đối vì fsrs-rs tính bằng f32: ở S = 36.500 khoảng cách giữa hai số f32 liền kề đã là 0,004. Cách chạy và kết quả: `tools/diff-test/README.md`.
 
 | Rating đầu tiên | S | D | Interval |
 | --- | --- | --- | --- |

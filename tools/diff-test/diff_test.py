@@ -35,6 +35,11 @@ EDGE_CASES = [
 ]
 
 
+def round_days(interval: float) -> int:
+    """Whole days as Anki rounds them: f32::round (half away from zero), at least 1."""
+    return max(1, math.floor(interval + 0.5))
+
+
 def replay_rs(fsrs: FSRS, seq, dr: float):
     state: MemoryState | None = None
     out = []
@@ -123,11 +128,13 @@ def main() -> int:
     else:
         actual = run_ts(sequences, args.dr)
 
-    # Pass criterion: |diff| <= tol * max(1, |value|), i.e. absolute below 1 and
-    # relative above. A purely absolute 1e-4 cannot hold for large S: fsrs-rs works
-    # in f32, whose spacing is already ~0.004 at S = 36500 (see README.md).
+    # Pass criterion for S, D and the raw interval: |diff| <= tol * max(1, |value|),
+    # i.e. absolute up to 1 and relative above. A purely absolute 1e-4 cannot hold for
+    # large S: fsrs-rs works in f32, whose spacing is already ~0.004 at S = 36500
+    # (see README.md). Rounded intervals may differ by at most 1 day.
     tol = args.tol
     steps = 0
+    rounded_diff_steps = 0
     max_abs = {"S": 0.0, "D": 0.0, "interval": 0.0}
     max_rel = {"S": 0.0, "D": 0.0, "interval": 0.0}
     worst = {"S": None, "D": None}
@@ -146,9 +153,7 @@ def main() -> int:
                     max_abs[name] = diff
                     if name in worst:
                         worst[name] = {"seq": si, "step": k, "rs": e[idx], "ts": a[idx]}
-                if name == "interval":
-                    continue  # informational only: SPEC compares S and D
-                if diff > tol:
+                if diff > tol and name != "interval":
                     bad_seqs_abs.add(si)
                 if diff > tol * max(1.0, abs(e[idx])):
                     bad_seqs.add(si)
@@ -156,20 +161,35 @@ def main() -> int:
                         {"seq": si, "step": k, "field": name, "rs": e[idx], "ts": a[idx],
                          "diff": diff, "rel": rel, "reviews": seq[: k + 1]}
                     )
+            # The interval the user sees, in whole days. Once the raw intervals pass the
+            # check above, a 1-day difference can only come from the two values falling
+            # on either side of a .5 boundary; anything more is a failure.
+            day_diff = abs(round_days(e[2]) - round_days(a[2]))
+            if day_diff:
+                rounded_diff_steps += 1
+            if day_diff > 1:
+                bad_seqs.add(si)
+                mismatches.append(
+                    {"seq": si, "step": k, "field": "interval_days", "rs": e[2], "ts": a[2],
+                     "diff": day_diff, "rel": None, "reviews": seq[: k + 1]}
+                )
 
     mode = "stepwise" if args.stepwise else "chained"
     print(f"fsrs-rs-python vs computeNextStates ({mode}): {len(sequences)} sequences, "
           f"{steps} reviews, seed={args.seed}, desired_retention={args.dr}")
     for name in ("S", "D"):
         print(f"  {name}: max |diff| = {max_abs[name]:.3e}  max rel = {max_rel[name]:.3e}  worst = {worst[name]}")
-    print(f"  interval (info): max |diff| = {max_abs['interval']:.3e}  max rel = {max_rel['interval']:.3e}")
-    print(f"  sequences with |diff| > {tol:g} (absolute only, info): {len(bad_seqs_abs)}")
-    print(f"  sequences with |diff| > {tol:g} * max(1, |value|): {len(bad_seqs)}")
+    print(f"  interval: max |diff| = {max_abs['interval']:.3e}  max rel = {max_rel['interval']:.3e}")
+    print(f"  steps whose rounded interval differs by 1 day (.5 boundary, allowed): {rounded_diff_steps}")
+    print(f"  sequences with S/D |diff| > {tol:g} (absolute only, info): {len(bad_seqs_abs)}")
+    print(f"  sequences failing (tol {tol:g} * max(1, |value|), or rounded interval > 1 day apart): "
+          f"{len(bad_seqs)}")
     if args.dump:
         args.dump.write_text(json.dumps(mismatches, indent=1))
         print(f"  {len(mismatches)} mismatching steps written to {args.dump}")
     print("PASS" if not bad_seqs else "FAIL")
     return 1 if bad_seqs else 0
+
 
 if __name__ == "__main__":
     sys.exit(main())

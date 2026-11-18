@@ -37,12 +37,16 @@ Options: `--n`, `--max-len` (default 30), `--seed`, `--tol` (default 1e-4), `--d
 3. `ts_states.ts` replays the same sequences through `computeNextStates`. Each side keeps
    its own state (chained), so drift accumulates as it would in use. `--stepwise` instead
    starts every TS step from fsrs-rs's previous state, to see the error of one review.
-4. S and D are compared after every review. The interval is printed for information.
+4. S, D and the raw interval are compared after every review, plus the interval rounded
+   to whole days the way Anki rounds it (half away from zero, at least 1).
 
 ## Tolerance
 
-A step passes when `|ts - rs| <= 1e-4 * max(1, |rs|)`: absolute 1e-4 for values up to 1,
-relative 1e-4 above. The plain absolute count is printed too.
+A step passes when, for S, D and the raw interval, `|ts - rs| <= 1e-4 * max(1, |rs|)`
+(absolute 1e-4 for values up to 1, relative 1e-4 above), and the rounded intervals are at
+most 1 day apart. Given the first check, a 1-day difference only happens when the two raw
+intervals sit on either side of a .5 boundary; the script prints how often that happens.
+The plain absolute count for S/D is printed too, for information.
 
 A purely absolute 1e-4 cannot hold for S: fsrs-rs computes in f32, which near S = 36500 has
 a spacing of about 0.004. Checked against an f64 evaluation of the FSRS-6 formulas, the TS
@@ -50,18 +54,19 @@ side is within ~1e-7 relative (ts-fsrs rounds to 8 decimals), while fsrs-rs is o
 ~4e-6 relative per review. The gap comes mostly from `exp(w10 * (1 - R)) - 1` with R close
 to 1, where f32 loses digits.
 
-## Results (2026-11-18, ts-fsrs 6.0.0, fsrs-rs-python 0.9.3)
+## Results (2026-11-19, ts-fsrs 6.0.0, fsrs-rs-python 0.9.3)
 
-| Run | Reviews | S max abs / rel | D max abs / rel | Seqs over abs 1e-4 | Seqs over criterion |
-| --- | --- | --- | --- | --- | --- |
-| seed 1 | 155,351 | 7.4e-2 / 2.6e-5 | 1.6e-5 / 5.2e-6 | 4,085 | 0 |
-| seed 2 | 155,077 | 3.9e-2 / 1.1e-5 | 8.3e-6 / 3.0e-6 | 4,099 | 0 |
-| seed 3 | 153,414 | 5.2e-2 / 9.5e-6 | 1.2e-5 / 3.9e-6 | 4,064 | 0 |
-| seed 4, max-len 100 | 496,468 | 1.5e-1 / 1.8e-5 | 2.1e-5 / 6.3e-6 | 6,561 | 0 |
-| seed 1, stepwise | 155,288 | 3.1e-2 / 2.6e-5 | 1.3e-6 / 2.6e-7 | 2,876 | 0 |
+All runs include the 4 fixed edge cases.
 
-(Seeds 2–4 and the stepwise run predate the 4 fixed edge cases.) D never goes over absolute
-1e-4. All S over absolute 1e-4 have S ≥ 27. The largest relative S gap (2.6e-5) is at
+| Run | Reviews | S max abs / rel | D max abs / rel | Steps with rounded ivl 1 day apart | Seqs over abs 1e-4 (S/D) | Seqs failing |
+| --- | --- | --- | --- | --- | --- | --- |
+| seed 1 | 155,351 | 7.4e-2 / 2.6e-5 | 1.6e-5 / 5.2e-6 | 17 | 4,085 | 0 |
+| seed 2 | 155,140 | 3.9e-2 / 1.1e-5 | 8.3e-6 / 3.0e-6 | 20 | 4,101 | 0 |
+| seed 3 | 153,477 | 5.2e-2 / 9.5e-6 | 1.2e-5 / 3.9e-6 | 15 | 4,066 | 0 |
+| seed 4, max-len 100 | 496,531 | 1.5e-1 / 1.8e-5 | 2.1e-5 / 6.3e-6 | 48 | 6,563 | 0 |
+| seed 1, stepwise | 155,351 | 3.1e-2 / 2.6e-5 | 1.3e-6 / 2.6e-7 | 4 | 2,878 | 0 |
+
+D never goes over absolute 1e-4. All S over absolute 1e-4 have S ≥ 27. The largest relative S gap (2.6e-5) is at
 S ≈ 0.0057, where the absolute gap is 1.5e-7 (ts-fsrs's 8-decimal rounding).
 
 S_MIN: fsrs-rs 6.6.2 `next_states` clamps S at 0.001, the same as ts-fsrs, so the
