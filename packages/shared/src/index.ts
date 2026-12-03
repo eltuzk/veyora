@@ -183,6 +183,15 @@ export interface StudyNextResponse {
   next_learning_due: string | null;
 }
 
+export interface StudyCounts {
+  learning: number;
+  review: number;
+  new: number;
+}
+
+/** GET /study/counts: deck id → counts for that deck and its subdecks. */
+export type StudyCountsResponse = Record<string, StudyCounts>;
+
 export interface ReviewResponse {
   card: CardDto;
   log_id: string;

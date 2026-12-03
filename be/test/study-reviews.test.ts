@@ -1,7 +1,15 @@
 import { asc, eq } from "drizzle-orm";
 import { answerCard, DEFAULT_SCHED_CONFIG, replay } from "scheduler";
 import type { ReviewLog } from "scheduler";
-import type { CardDto, DeckDto, NoteWithCardsDto, ReviewResponse, StudyNextResponse, UndoResponse } from "shared";
+import type {
+  CardDto,
+  DeckDto,
+  NoteWithCardsDto,
+  ReviewResponse,
+  StudyCountsResponse,
+  StudyNextResponse,
+  UndoResponse,
+} from "shared";
 import { beforeEach, describe, expect, it } from "vitest";
 import { cards, reviewLogs } from "../src/db/schema.js";
 import { cardSchedFromJson, toCardSched } from "../src/mapping.js";
@@ -152,6 +160,31 @@ describe("POST /reviews/undo", () => {
     await h.json("POST", "/reviews/undo");
     expect((await cardRow(synonym!.id)).buried_until).toBe("2026-12-04");
     expect((await cardRow(typing!.id)).buried_until).toBe("2026-12-04");
+  });
+});
+
+describe("GET /study/counts", () => {
+  it("counts each deck with its subdecks, matching /study/next", async () => {
+    const sub = (await h.json<DeckDto>("POST", "/decks", { name: "ielts::Cam10" })).body;
+    const other = (await h.json<DeckDto>("POST", "/decks", { name: "ielts2" })).body;
+    const a = await note("a");
+    await note("x", {}, sub.id);
+    await note("y", { synonym: "z" }, other.id);
+    await review(a.cards[0]!.id, 1); // a/basic → learning; a/typing buried
+    h.advance(3 * 60_000); // past the 1-minute step
+
+    const counts = (await h.json<StudyCountsResponse>("GET", "/study/counts")).body;
+    expect(counts[deck.id]).toEqual({ learning: 1, review: 0, new: 2 }); // x/basic, x/typing
+    expect(counts[sub.id]).toEqual({ learning: 0, review: 0, new: 2 });
+    expect(counts[other.id]).toEqual({ learning: 0, review: 0, new: 3 });
+    for (const d of [deck, sub, other]) {
+      expect(counts[d.id]).toEqual((await next(`?deck=${d.id}`)).counts);
+    }
+  });
+
+  it("needs a session", async () => {
+    h.logout();
+    expect((await h.req("GET", "/study/counts")).status).toBe(401);
   });
 });
 
