@@ -235,7 +235,7 @@ Scheduler chưa được coi là xong cho tới khi qua đủ 4 lớp dưới đ
    - Chấm Good đúng hạn thì interval không ngắn hơn lần trước.
    - `replay(logs)` cho ra đúng trạng thái card hiện tại.
 3. **Test tầng 1:** làm tròn interval thô phải bằng `next_interval` của ts-fsrs; S và D sau 1 lần chấm từ thẻ mới phải khớp bảng dưới (đã chạy thật với ts-fsrs 6.0.0, tham số mặc định, sai số 0,01).
-4. **Differential test với `fsrs-rs`** (`tools/diff-test`, chạy tay hoặc theo lịch): dùng binding Python của fsrs-rs, sinh 10.000 chuỗi review ngẫu nhiên, so S và D giữa 2 bên với sai số 1e-4. **Chưa kiểm tra binding này**, đọc README của nó trước.
+4. **Differential test với `fsrs-rs`** (`tools/diff-test`, chạy tay hoặc theo lịch): dùng binding Python của fsrs-rs (`fsrs-rs-python`, đóng gói fsrs-rs 6.6.2; package `fsrs` trên PyPI là py-fsrs, không phải fsrs-rs), sinh 10.000 chuỗi review ngẫu nhiên, so S, D và interval thô sau từng lần ôn với sai số 1e-4 **tương đối** (`|lệch| ≤ 1e-4·max(1, |giá trị|)`, tức là tuyệt đối khi giá trị ≤ 1); interval làm tròn ra ngày chỉ được lệch tối đa 1 ngày (ca sát ranh giới .5). Không dùng sai số tuyệt đối vì fsrs-rs tính bằng f32: ở S = 36.500 khoảng cách giữa hai số f32 liền kề đã là 0,004. Cách chạy và kết quả: `tools/diff-test/README.md`.
 
 | Rating đầu tiên | S | D | Interval |
 | --- | --- | --- | --- |
@@ -262,14 +262,18 @@ Làm tuần tự M0 → M6. Gate sau M1 là điểm dừng bắt buộc: schedul
 
 &#91;embedded content: roadmap MVP · 7 mốc, 1 gate\]
 
+**Gate M1: đã qua (chốt ngày 2026-12-03).** Đủ 4 lớp test (port từ Anki, property, tầng 1, differential với fsrs-rs: 0 chuỗi fail trên 5 lần chạy). Golden test với Anki vẫn chờ dữ liệu, không chặn Gate.
+
+**Phạm vi M2 — DB + API ôn thẻ:** schema Drizzle + migration, đăng nhập 1 mật khẩu, `/decks`, `/notes` (tự sinh card), `/study/next`, `/reviews`, `/reviews/undo`, suspend/unsuspend, `/settings`. Chưa gồm frontend, import CSV, stats, audio, Telegram, `/admin/rebuild`.
+
 **Sau MVP:** PWA + ôn offline, thẻ cloze câu gốc, nhập từ nhanh bằng LLM, load balancer, optimizer FSRS theo lịch sử ôn của m, import `.apkg`, chế độ viết câu cho Writing.
 
 ## Việc cần kiểm tra trước khi code
 
 - [ ] Anki của m đã bật FSRS chưa (Deck Options → FSRS)? Cần cho golden test.
 - [ ] Đọc điều khoản sử dụng của ldoceonline.com về việc tải audio; mở trang 1 từ để xem cấu trúc HTML của phần audio US.
-- [ ] Đối chiếu cách Anki tính `days_elapsed` và cách gọi `next_states` trong `rslib/src/scheduler/answering/mod.rs`.
-- [ ] Kiểm tra binding Python của `fsrs-rs` có hàm tính memory state theo từng bước không.
+- [x] Đối chiếu cách Anki tính `days_elapsed` và cách gọi `next_states` trong `rslib/src/scheduler/answering/mod.rs`. (Port trong `packages/scheduler/src/answering.ts`.)
+- [x] Kiểm tra binding Python của `fsrs-rs` có hàm tính memory state theo từng bước không. (`FSRS.next_states`, xem `tools/diff-test/README.md`.)
 - [ ] Kiểm tra giới hạn gói free của Neon, nơi host backend, và cron-job.org.
 - [ ] Xác nhận giờ rollover mặc định của Anki (t nhớ là 4 giờ, chưa kiểm chứng trong code).
 - [ ] Chọn template nào bật mặc định: bật cả 5 thì khối lượng ôn có thể gấp 5 lần.

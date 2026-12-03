@@ -5,7 +5,9 @@ Full spec: `docs/SPEC.md`. These rules override everything else in it.
 1. **Never edit tests in `packages/scheduler/test/anki-ported/`.** They are ports of Anki's tests and act as the answer key. A failing test means fix the implementation. If you think a ported test is wrong, STOP, explain, and ask the user.
 2. **Port line by line, don't re-derive rules.** Keep Anki's function names, branch order and constants. Each ported file starts with:
    `// Ported from Anki: rslib/src/scheduler/states/<file>.rs @ <commit>` and
-   `// Copyright: Ankitects Pty Ltd and contributors, AGPL-3.0-or-later`.
+   `// Copyright: Anki Software, LLC and contributors` +
+   `// License: GNU AGPL, version 3 or later; http://www.gnu.org/licenses/agpl.html`
+   (copied verbatim from the header of the Anki source file).
    The commit in use is recorded in `docs/ANKI_REF.md`; the source lives at `../anki-ref`.
 3. **`packages/scheduler` is pure.** No `new Date()`, `Date.now()`, `Math.random()`; `now`, config and fuzz seed are parameters (ESLint enforces this).
 4. **FSRS-6 only:** import `FSRS6Algorithm` from `ts-fsrs/models/fsrs-6`. Never `DefaultScheduler` (FSRS-7). Pin `ts-fsrs` exactly (no `^`/`~`).
