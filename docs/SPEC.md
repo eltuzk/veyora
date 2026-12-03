@@ -262,14 +262,18 @@ Làm tuần tự M0 → M6. Gate sau M1 là điểm dừng bắt buộc: schedul
 
 &#91;embedded content: roadmap MVP · 7 mốc, 1 gate\]
 
+**Gate M1: đã qua (chốt ngày 2026-12-03).** Đủ 4 lớp test (port từ Anki, property, tầng 1, differential với fsrs-rs: 0 chuỗi fail trên 5 lần chạy). Golden test với Anki vẫn chờ dữ liệu, không chặn Gate.
+
+**Phạm vi M2 — DB + API ôn thẻ:** schema Drizzle + migration, đăng nhập 1 mật khẩu, `/decks`, `/notes` (tự sinh card), `/study/next`, `/reviews`, `/reviews/undo`, suspend/unsuspend, `/settings`. Chưa gồm frontend, import CSV, stats, audio, Telegram, `/admin/rebuild`.
+
 **Sau MVP:** PWA + ôn offline, thẻ cloze câu gốc, nhập từ nhanh bằng LLM, load balancer, optimizer FSRS theo lịch sử ôn của m, import `.apkg`, chế độ viết câu cho Writing.
 
 ## Việc cần kiểm tra trước khi code
 
 - [ ] Anki của m đã bật FSRS chưa (Deck Options → FSRS)? Cần cho golden test.
 - [ ] Đọc điều khoản sử dụng của ldoceonline.com về việc tải audio; mở trang 1 từ để xem cấu trúc HTML của phần audio US.
-- [ ] Đối chiếu cách Anki tính `days_elapsed` và cách gọi `next_states` trong `rslib/src/scheduler/answering/mod.rs`.
-- [ ] Kiểm tra binding Python của `fsrs-rs` có hàm tính memory state theo từng bước không.
+- [x] Đối chiếu cách Anki tính `days_elapsed` và cách gọi `next_states` trong `rslib/src/scheduler/answering/mod.rs`. (Port trong `packages/scheduler/src/answering.ts`.)
+- [x] Kiểm tra binding Python của `fsrs-rs` có hàm tính memory state theo từng bước không. (`FSRS.next_states`, xem `tools/diff-test/README.md`.)
 - [ ] Kiểm tra giới hạn gói free của Neon, nơi host backend, và cron-job.org.
 - [ ] Xác nhận giờ rollover mặc định của Anki (t nhớ là 4 giờ, chưa kiểm chứng trong code).
 - [ ] Chọn template nào bật mặc định: bật cả 5 thì khối lượng ôn có thể gấp 5 lần.

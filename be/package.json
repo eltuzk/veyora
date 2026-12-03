@@ -7,15 +7,24 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx src/scripts/migrate.ts",
+    "set-password": "tsx src/scripts/set-password.ts"
   },
   "dependencies": {
     "@hono/node-server": "2.1.9",
+    "@node-rs/argon2": "2.2.2",
+    "drizzle-orm": "0.45.4",
     "hono": "4.13.19",
+    "postgres": "4.2.0",
     "scheduler": "workspace:*",
-    "shared": "workspace:*"
+    "shared": "workspace:*",
+    "zod": "4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.1",
+    "drizzle-kit": "0.31.11",
     "tsx": "4.23.15"
   }
 }
