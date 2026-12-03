@@ -266,6 +266,8 @@ Làm tuần tự M0 → M6. Gate sau M1 là điểm dừng bắt buộc: schedul
 
 **Phạm vi M2 — DB + API ôn thẻ:** schema Drizzle + migration, đăng nhập 1 mật khẩu, `/decks`, `/notes` (tự sinh card), `/study/next`, `/reviews`, `/reviews/undo`, suspend/unsuspend, `/settings`. Chưa gồm frontend, import CSV, stats, audio, Telegram, `/admin/rebuild`.
 
+**Phạm vi M3 — Frontend ôn thẻ:** đăng nhập; Deck list (cây deck, số new/learning/review mỗi deck qua `GET /study/counts`, tạo/xóa deck rỗng); thêm/sửa note; Study với đủ 5 template, interval trên 4 nút tính bằng `getSchedulingStates` ở client, check đáp án gõ, phím tắt (Space/Enter, 1–4, R, Z, E, S), undo, suspend, đếm ngược thẻ learning. Audio của từ tạm dùng TTS trình duyệt (`en-US`) cho tới khi có Longman. Chưa gồm Browse, Stats, màn Settings, import CSV.
+
 **Sau MVP:** PWA + ôn offline, thẻ cloze câu gốc, nhập từ nhanh bằng LLM, load balancer, optimizer FSRS theo lịch sử ôn của m, import `.apkg`, chế độ viết câu cho Writing.
 
 ## Việc cần kiểm tra trước khi code
