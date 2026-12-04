@@ -39,15 +39,23 @@ export async function syncCards(tx: Tx, note: NoteRow, enabled: readonly string[
   const have = new Set(existing.map((c) => c.template));
   const missing = wantedTemplates(note, enabled).filter((t) => !have.has(t));
   if (missing.length === 0) return [];
-  // One writer at a time for new_position (a transaction-scoped advisory lock).
+  const next = await nextNewPosition(tx);
+  return tx
+    .insert(cards)
+    .values(missing.map((template) => ({ note_id: note.id, template, due: now, new_position: next })))
+    .returning();
+}
+
+/**
+ * The next free new position. Takes a transaction-scoped advisory lock, so
+ * one writer at a time hands out positions until its transaction ends.
+ */
+export async function nextNewPosition(tx: Tx): Promise<number> {
   await tx.execute(sql`select pg_advisory_xact_lock(7364552)`);
   const [{ next }] = (await tx
     .select({ next: sql<number>`coalesce(max(${cards.new_position}), -1) + 1` })
     .from(cards)) as [{ next: number }];
-  return tx
-    .insert(cards)
-    .values(missing.map((template) => ({ note_id: note.id, template, due: now, new_position: Number(next) })))
-    .returning();
+  return Number(next);
 }
 
 export async function cardsOfNote(tx: Tx, noteId: string): Promise<CardRow[]> {

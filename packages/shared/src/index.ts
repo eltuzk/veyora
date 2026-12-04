@@ -1,4 +1,8 @@
 import { z } from "zod";
+import { CSV_MAX_CHARS } from "./csv.js";
+import type { CsvRowProblem } from "./csv.js";
+
+export * from "./csv.js";
 
 // ---------- enums ----------
 
@@ -61,6 +65,19 @@ export type NoteCreate = z.infer<typeof NoteCreateSchema>;
 
 export const NoteUpdateSchema = z.strictObject({ deck_id: z.uuid(), ...NoteFields }).partial();
 export type NoteUpdate = z.infer<typeof NoteUpdateSchema>;
+
+/** POST /notes/import. `dry_run` reports what would happen without writing. */
+export const NoteImportSchema = z.strictObject({
+  deck_id: z.uuid(),
+  csv: z.string().min(1).max(CSV_MAX_CHARS),
+  allow_duplicates: z.boolean().default(false),
+  dry_run: z.boolean().default(false),
+});
+export type NoteImport = z.input<typeof NoteImportSchema>;
+
+/** Card filters of GET /notes `card=`. */
+export const CARD_FILTERS = ["new", "learning", "review", "suspended", "leech"] as const;
+export type CardFilter = (typeof CARD_FILTERS)[number];
 
 /** Body of POST /reviews (docs/SPEC.md, mục API). */
 export const ReviewRequestSchema = z.object({
@@ -204,6 +221,18 @@ export interface ReviewResponse {
 export interface UndoResponse {
   card: CardDto;
   log_id: string;
+}
+
+export interface NoteImportResponse {
+  dry_run: boolean;
+  /** Notes created (or that would be, on a dry run). */
+  imported: number;
+  /** Cards created (or that would be). */
+  cards: number;
+  header: boolean;
+  unknown_columns: string[];
+  /** Rows not imported, in file order. */
+  errors: CsvRowProblem[];
 }
 
 export interface ApiError {
