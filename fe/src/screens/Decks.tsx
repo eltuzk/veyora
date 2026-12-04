@@ -82,6 +82,9 @@ export function Decks() {
                   <a className="icon-btn" href={href({ name: "add", deckId: deck.id })} title="Thêm từ vào deck này">
                     +
                   </a>
+                  <a className="icon-btn" href={href({ name: "browse", deckId: deck.id })} title="Xem note trong deck">
+                    ≡
+                  </a>
                   <button
                     className="icon-btn"
                     title="Xóa deck (chỉ khi deck trống)"

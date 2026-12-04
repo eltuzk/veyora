@@ -2,9 +2,12 @@ import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tan
 import { useEffect, useState } from "react";
 import { api, ApiError, errorText, UNAUTHENTICATED_EVENT } from "./api.js";
 import { href, useRoute } from "./lib/route.js";
+import { Browse } from "./screens/Browse.js";
 import { Decks } from "./screens/Decks.js";
+import { Import } from "./screens/Import.js";
 import { Login } from "./screens/Login.js";
 import { NoteForm } from "./screens/NoteForm.js";
+import { Settings } from "./screens/Settings.js";
 import { Study } from "./screens/Study.js";
 
 const queryClient = new QueryClient({
@@ -65,6 +68,8 @@ function Shell() {
     setLoggedOut(true);
   };
 
+  const deckId = "deckId" in route ? route.deckId : undefined;
+
   return (
     <div className="app">
       <header className="topbar">
@@ -72,8 +77,18 @@ function Shell() {
           Veyora
         </a>
         <nav>
-          <a href={href({ name: "decks" })}>Decks</a>
-          <a href={href({ name: "add", deckId: route.name === "decks" ? undefined : route.deckId })}>Thêm từ</a>
+          <a className={route.name === "decks" || route.name === "study" ? "active" : ""} href={href({ name: "decks" })}>
+            Decks
+          </a>
+          <a className={route.name === "add" || route.name === "import" ? "active" : ""} href={href({ name: "add", deckId })}>
+            Thêm từ
+          </a>
+          <a className={route.name === "browse" ? "active" : ""} href={href({ name: "browse", deckId })}>
+            Browse
+          </a>
+          <a className={route.name === "settings" ? "active" : ""} href={href({ name: "settings" })}>
+            Settings
+          </a>
           <button className="link" onClick={logout}>
             Đăng xuất
           </button>
@@ -82,6 +97,9 @@ function Shell() {
       {route.name === "decks" && <Decks />}
       {route.name === "study" && <Study key={route.deckId ?? "all"} deckId={route.deckId} settings={settings.data} />}
       {route.name === "add" && <NoteForm key={route.deckId ?? ""} initialDeckId={route.deckId} />}
+      {route.name === "import" && <Import key={route.deckId ?? ""} initialDeckId={route.deckId} />}
+      {route.name === "browse" && <Browse key={route.deckId ?? ""} initialDeckId={route.deckId} />}
+      {route.name === "settings" && <Settings settings={settings.data} />}
     </div>
   );
 }

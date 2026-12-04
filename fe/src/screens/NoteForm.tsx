@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { NoteDto, NoteWithCardsDto } from "shared";
 import { api, errorText } from "../api.js";
 import { deckTree } from "../lib/decks.js";
+import { href } from "../lib/route.js";
 
 type Fields = Pick<
   NoteDto,
@@ -76,6 +77,7 @@ export function NoteForm({ note, initialDeckId, onSaved, onCancel }: Props) {
     mutationFn: (f: Fields) => (note ? api.updateNote(note.id, toBody(f)) : api.createNote(toBody(f))),
     onSuccess: (saved) => {
       void qc.invalidateQueries({ queryKey: ["counts"] });
+      void qc.invalidateQueries({ queryKey: ["notes"] });
       if (note) {
         onSaved?.(saved);
         return;
@@ -112,7 +114,17 @@ export function NoteForm({ note, initialDeckId, onSaved, onCancel }: Props) {
       >
         <div className="section-head">
           <h2>{note ? "Sửa note" : "Thêm từ"}</h2>
-          <span className="muted small">⌘/Ctrl + Enter để lưu</span>
+          <span className="muted small">
+            ⌘/Ctrl + Enter để lưu
+            {!note && (
+              <>
+                {" · "}
+                <a className="link" href={href({ name: "import", deckId: deckId || undefined })}>
+                  Import CSV
+                </a>
+              </>
+            )}
+          </span>
         </div>
         {noDecks && <p className="error">Chưa có deck. Tạo deck ở trang Decks trước.</p>}
 
