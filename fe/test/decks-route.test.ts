@@ -26,6 +26,10 @@ describe("routes", () => {
       { name: "study", deckId: "00000000-0000-4000-8000-000000000001" },
       { name: "add", deckId: undefined },
       { name: "add", deckId: "abc" },
+      { name: "browse", deckId: undefined },
+      { name: "browse", deckId: "abc" },
+      { name: "import", deckId: "abc" },
+      { name: "settings" },
     ] as const) {
       expect(parseRoute(href(r))).toEqual(r);
     }
