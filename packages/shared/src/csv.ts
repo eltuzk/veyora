@@ -179,17 +179,8 @@ export function csvToNotes(text: string): CsvNotes {
       errors.push({ line: rec.line, word, error: "missing_word" });
       continue;
     }
-    const parsed = ImportFieldsSchema.safeParse({
-      word,
-      ipa: (raw.ipa ?? "").trim(),
-      meaning: (raw.meaning ?? "").trim(),
-      example: (raw.example ?? "").trim(),
-      example_translated: (raw.example_translated ?? "").trim(),
-      synonym: (raw.synonym ?? "").trim(),
-      word_family: (raw.word_family ?? "").trim(),
-      source: (raw.source ?? "").trim(),
-      tags: (raw.tags ?? "").split(/\s+/).filter(Boolean),
-    });
+    const text = Object.fromEntries(CSV_COLUMNS.map((col) => [col, (raw[col] ?? "").trim()]));
+    const parsed = ImportFieldsSchema.safeParse({ ...text, tags: text.tags!.split(/\s+/).filter(Boolean) });
     if (!parsed.success) {
       const message = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
       errors.push({ line: rec.line, word, error: "invalid_field", message });

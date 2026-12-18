@@ -1,12 +1,13 @@
 // Import notes from `;`-separated CSV into one deck (docs/SPEC.md, "POST /notes/import").
 // The server does a dry run as you edit, so the preview shows exactly what Import will do.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { CSV_COLUMNS, CSV_MAX_CHARS, csvToNotes } from "shared";
 import type { CsvRowError, NoteImportResponse } from "shared";
 import { api, errorText } from "../api.js";
-import { deckTree } from "../lib/decks.js";
+import { DeckOptions } from "../components/DeckOptions.js";
 import { href } from "../lib/route.js";
+import { useDebounced } from "../lib/useDebounced.js";
 
 const ERROR_TEXT: Record<CsvRowError, string> = {
   missing_word: "thiếu Word",
@@ -17,15 +18,6 @@ const ERROR_TEXT: Record<CsvRowError, string> = {
 };
 
 const PREVIEW_ROWS = 8;
-
-function useDebounced<T>(value: T, ms: number): T {
-  const [v, setV] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setV(value), ms);
-    return () => clearTimeout(t);
-  }, [value, ms]);
-  return v;
-}
 
 export function Import({ initialDeckId }: { initialDeckId: string | undefined }) {
   const qc = useQueryClient();
@@ -94,11 +86,7 @@ export function Import({ initialDeckId }: { initialDeckId: string | undefined })
         <label className="field">
           <span>Vào deck</span>
           <select className="well" value={deckId} onChange={(e) => setDeckChoice(e.target.value)}>
-            {deckTree(decks.data ?? []).map(({ deck, depth, label }) => (
-              <option key={deck.id} value={deck.id}>
-                {"  ".repeat(depth) + label}
-              </option>
-            ))}
+            <DeckOptions decks={decks.data} />
           </select>
         </label>
         {decks.isSuccess && decks.data.length === 0 && <p className="error">Chưa có deck. Tạo deck ở trang Decks trước.</p>}

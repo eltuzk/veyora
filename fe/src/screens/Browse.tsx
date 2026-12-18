@@ -1,12 +1,13 @@
 // Browse: search and filter notes, see their cards, edit, suspend, delete (docs/SPEC.md, "Các màn hình MVP").
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { CARD_FILTERS } from "shared";
 import type { CardDto, CardFilter, DeckDto, NoteWithCardsDto, Template } from "shared";
 import { ApiError, api, errorText } from "../api.js";
-import { deckTree } from "../lib/decks.js";
+import { DeckOptions } from "../components/DeckOptions.js";
 import { href } from "../lib/route.js";
 import { formatSpan } from "../lib/sched.js";
+import { useDebounced } from "../lib/useDebounced.js";
 import { NoteForm } from "./NoteForm.js";
 
 const PAGE = 50;
@@ -33,15 +34,6 @@ const STATE_LABEL: Record<CardDto["queue_state"], string> = {
   review: "Ôn tập",
   relearning: "Học lại",
 };
-
-function useDebounced<T>(value: T, ms: number): T {
-  const [v, setV] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setV(value), ms);
-    return () => clearTimeout(t);
-  }, [value, ms]);
-  return v;
-}
 
 /** "in 3d", "overdue 2d", "now" relative to `now`. */
 export function dueText(card: CardDto, now: number): string {
@@ -102,11 +94,7 @@ export function Browse({ initialDeckId }: { initialDeckId: string | undefined })
           />
           <select className="well" value={deck} onChange={(e) => setDeck(e.target.value)}>
             <option value="">Mọi deck</option>
-            {deckTree(decks.data ?? []).map(({ deck: d, depth, label }) => (
-              <option key={d.id} value={d.id}>
-                {"  ".repeat(depth) + label}
-              </option>
-            ))}
+            <DeckOptions decks={decks.data} />
           </select>
           <select className="well" value={card} onChange={(e) => setCard(e.target.value as CardFilter | "")}>
             <option value="">Mọi thẻ</option>
@@ -199,54 +187,31 @@ function NoteDetail({
   return (
     <div className="note-detail">
       <dl className="note-fields">
-        <dt>Deck</dt>
-        <dd>{deckName}</dd>
-        {note.ipa && (
-          <>
-            <dt>IPA</dt>
-            <dd className="ipa">{note.ipa}</dd>
-          </>
-        )}
-        {note.meaning && (
-          <>
-            <dt>Meaning</dt>
-            <dd className="text">{note.meaning}</dd>
-          </>
-        )}
-        {note.example && (
-          <>
-            <dt>Example</dt>
-            <dd className="text">
-              <em>{note.example}</em>
-              {note.example_translated && <div className="muted">{note.example_translated}</div>}
-            </dd>
-          </>
-        )}
-        {note.synonym && (
-          <>
-            <dt>Synonym</dt>
-            <dd>{note.synonym}</dd>
-          </>
-        )}
-        {note.word_family && (
-          <>
-            <dt>Word family</dt>
-            <dd className="text">{note.word_family}</dd>
-          </>
-        )}
-        {(note.source || note.tags.length > 0) && (
-          <>
-            <dt>Source · tags</dt>
-            <dd>
-              {note.source}
-              {note.tags.map((t) => (
-                <span key={t} className="tag">
-                  {t}
-                </span>
-              ))}
-            </dd>
-          </>
-        )}
+        <Field label="Deck">{deckName}</Field>
+        <Field label="IPA" show={note.ipa} className="ipa">
+          {note.ipa}
+        </Field>
+        <Field label="Meaning" show={note.meaning} className="text">
+          {note.meaning}
+        </Field>
+        <Field label="Example" show={note.example} className="text">
+          <em>{note.example}</em>
+          {note.example_translated && <div className="muted">{note.example_translated}</div>}
+        </Field>
+        <Field label="Synonym" show={note.synonym}>
+          {note.synonym}
+        </Field>
+        <Field label="Word family" show={note.word_family} className="text">
+          {note.word_family}
+        </Field>
+        <Field label="Source · tags" show={note.source || note.tags.length > 0}>
+          {note.source}
+          {note.tags.map((t) => (
+            <span key={t} className="tag">
+              {t}
+            </span>
+          ))}
+        </Field>
       </dl>
 
       <table className="table cards-table">
@@ -313,6 +278,27 @@ function NoteDetail({
         </p>
       )}
     </div>
+  );
+}
+
+/** A `<dt>`/`<dd>` pair, left out when `show` is falsy. */
+function Field({
+  label,
+  show = true,
+  className,
+  children,
+}: {
+  label: string;
+  show?: unknown;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  if (!show) return null;
+  return (
+    <>
+      <dt>{label}</dt>
+      <dd className={className}>{children}</dd>
+    </>
   );
 }
 
